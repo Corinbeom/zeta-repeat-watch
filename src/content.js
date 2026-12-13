@@ -5,8 +5,9 @@
 (() => {
   const { SEL, readMessages, scoreReplies, firstFlaggedInLatestRun } = window.ZRW;
 
-  // 민감도별 기준값(임시). 실제 대화의 점수 분포를 보고 정한다.
-  const LEVELS = { 느슨: 0.6, 보통: 0.5, 엄격: 0.4 };
+  // 민감도별 기준값(임시). 2026-12-14 대화 하나(캐릭터 답변 89개)의 행동 묘사 점수에서
+  // 중앙값 0.13, 상위 5% 0.29, 연달아 겹친 구간 0.32~0.44였다. 대화가 더 쌓이면 다시 본다.
+  const LEVELS = { 느슨: 0.35, 보통: 0.3, 엄격: 0.25 };
   const settings = { level: '보통' };
   const storage = globalThis.chrome && chrome.storage && chrome.storage.sync;
 
@@ -21,10 +22,14 @@
     return [...seen.values()].sort((a, b) => a.index - b.index);
   }
 
+  // 비교할 글: 행동 묘사(기울임)만. 묘사가 없는 답변은 답변 전체.
+  // 같은 장면의 대사는 매번 달라도 행동 묘사가 되풀이되는 경우를 잡으려는 것이다.
+  const compareText = (m) => m.narration || m.text;
+
   // 캐릭터 답변만 골라 앞 답변 3개와 비교한다.
   function analyze() {
     const ai = collect().filter((m) => m.role === 'ai');
-    const scores = scoreReplies(ai.map((m) => m.text), { window: 3 });
+    const scores = scoreReplies(ai.map(compareText), { window: 3 });
     const threshold = LEVELS[settings.level];
     return { ai, scores, threshold, start: firstFlaggedInLatestRun(scores, threshold) };
   }
@@ -42,10 +47,40 @@
     }
   }
 
-  function jumpTo(key) {
-    const el = document.querySelector(`[data-key="${key}"]`);
-    if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    return Boolean(el);
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const renderedRows = () =>
+    [...document.querySelectorAll(SEL.item)].sort((a, b) => a.dataset.index - b.dataset.index);
+
+  // 가상 스크롤이라 멀리 있는 메시지는 아직 그려지지 않았다.
+  // 그려진 맨 위(아래) 줄을 화면 끝으로 보내 그 너머 줄이 그려지게 하고,
+  // 대상이 나타날 때까지 되풀이한다. 더 나아가지 않으면 멈춘다.
+  async function jumpTo(key, index) {
+    let last = null;
+    let stuck = 0;
+    while (stuck < 5) {
+      collect(); // 지나가는 메시지도 기억한다(판정은 1초 조용할 때만 돌기 때문)
+      const target = document.querySelector(`[data-key="${key}"]`);
+      if (target) {
+        target.scrollIntoView({ block: 'center' });
+        return true;
+      }
+      const rows = renderedRows();
+      if (!rows.length) return false;
+      const up = index < Number(rows[0].dataset.index);
+      const edge = up ? rows[0] : rows[rows.length - 1];
+      edge.scrollIntoView({ block: up ? 'end' : 'start' });
+      stuck = edge.dataset.key === last ? stuck + 1 : 0;
+      last = edge.dataset.key;
+      await wait(150);
+    }
+    return false;
+  }
+
+  // 대화를 맨 처음부터 끝까지 한 번 지나가며 모든 메시지를 기억한다.
+  async function scanAll() {
+    await jumpTo('', -1); // 맨 위까지(없는 key라 끝에서 멈춘다)
+    await jumpTo('', Infinity); // 맨 아래까지
+    update();
   }
 
   // 패널: 접으면 상태 한 줄, 펼치면 안내·민감도·답변별 점수.
@@ -56,9 +91,10 @@
   function render(result) {
     const { ai, scores, threshold, start } = result;
     const flagged = start >= 0;
+    const past = scores.filter((s) => s.score >= threshold).length;
     const status = flagged
       ? `⚠ ${ai[start].index + 1}번째 메시지부터 앞 답변과 비슷해요`
-      : `✓ 반복 없음 (답변 ${ai.length}개)`;
+      : `✓ 지금은 반복 없음 (답변 ${ai.length}개${past ? `, 지난 의심 ${past}곳` : ''})`;
     panel.classList.toggle('zrw-flagged', flagged);
     panel.replaceChildren();
 
@@ -79,9 +115,7 @@
       tip.textContent = '재생성(↻)이나 마법봉으로 방향을 바꿔 보세요. 버튼은 직접 눌러 주세요.';
       const go = document.createElement('button');
       go.textContent = '그 답변으로 이동';
-      go.addEventListener('click', () => {
-        if (!jumpTo(ai[start].key)) go.textContent = '위로 스크롤하면 보여요';
-      });
+      go.addEventListener('click', () => jumpTo(ai[start].key, ai[start].index));
       body.append(tip, go);
     }
 
@@ -100,24 +134,33 @@
       const pct = Math.round(scores[i].score * 100);
       li.textContent = `${m.index + 1}번째 메시지 · ${pct}%`;
       if (scores[i].score >= threshold) li.className = 'zrw-hit';
-      li.addEventListener('click', () => jumpTo(m.key));
+      li.addEventListener('click', () => jumpTo(m.key, m.index));
       list.append(li);
     });
     body.append(list);
 
+    const scan = document.createElement('button');
+    scan.textContent = '대화 처음부터 훑기';
+    scan.addEventListener('click', () => {
+      scan.textContent = '훑는 중…';
+      scanAll();
+    });
+    body.append(scan);
+
     // 개발용: 기준값을 정하려고 점수만 복사한다(대화 글은 넣지 않는다).
-    // all = 답변 전체 비교, narration = 행동 묘사(기울임)만 비교
+    // all = 답변 전체 비교, narration = 행동 묘사만 비교(지금 판정에 쓰는 것)
     const copy = document.createElement('button');
     copy.textContent = '점수표 복사 (개발용)';
     copy.addEventListener('click', async () => {
-      const narr = scoreReplies(ai.map((m) => m.narration || m.text), { window: 3 });
+      const all = scoreReplies(ai.map((m) => m.text), { window: 3 });
+      const at = (s) => (s.matchIndex >= 0 ? ai[s.matchIndex].index + 1 : null);
       const rows = ai.map((m, i) => ({
         n: m.index + 1,
         len: m.text.length,
-        all: +scores[i].score.toFixed(3),
-        allMatch: scores[i].matchIndex >= 0 ? ai[scores[i].matchIndex].index + 1 : null,
-        narration: +narr[i].score.toFixed(3),
-        narrationMatch: narr[i].matchIndex >= 0 ? ai[narr[i].matchIndex].index + 1 : null,
+        all: +all[i].score.toFixed(3),
+        allMatch: at(all[i]),
+        narration: +scores[i].score.toFixed(3),
+        narrationMatch: at(scores[i]),
       }));
       await navigator.clipboard.writeText(JSON.stringify(rows));
       copy.textContent = '복사됨';

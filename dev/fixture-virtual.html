@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <title>ZRW 연습 화면 (가상 스크롤)</title>
+  <!--
+    제타처럼 화면에 보이는 메시지만 그리는(가상 스크롤) 연습 화면. 대화 글은 지어낸 것이다.
+    메시지 120개 가운데 81~87번째 캐릭터 답변의 행동 묘사가 되풀이된다.
+    '그 답변으로 이동'과 '대화 처음부터 훑기'가 그려지지 않은 메시지까지 가는지 확인한다.
+  -->
+  <link rel="stylesheet" href="../src/panel.css">
+  <style>
+    body { margin: 0; background: #151518; color: #fff; font: 14px/1.6 sans-serif; }
+    #scroller { height: 100vh; overflow-y: auto; }
+    #list { position: relative; max-width: 520px; margin: 0 auto; }
+    [data-key] { position: absolute; left: 0; width: 100%; height: 110px; }
+    .chat { background: #2b2b33; border-radius: 12px; padding: 8px 12px; }
+    .chat p { margin: 0; }
+    .chat em { color: rgba(255, 255, 255, .7); }
+    .ml-auto { margin-left: auto; width: fit-content; }
+    .ml-auto .chat { background: #6b3cf5; }
+  </style>
+</head>
+<body>
+  <div id="scroller">
+    <div role="log" aria-label="Chat messages">
+      <div class="relative mb-auto w-full" id="list"></div>
+    </div>
+  </div>
+  <script>
+    const ROW = 110;
+    const TOTAL = 120;
+    const ACTS = [
+      '그녀가 창밖을 내다보았다.', '찻잔을 천천히 들어 올렸다.', '소파 끝에 걸터앉았다.',
+      '머리카락을 귀 뒤로 넘겼다.', '휴대폰 화면을 확인했다.', '현관 쪽을 힐끔 보았다.',
+      '가방 끈을 고쳐 멨다.', '불을 끄고 커튼을 쳤다.', '냉장고 문을 열어 보았다.',
+      '창문을 조금 열었다.', '책장을 손가락으로 훑었다.', '시계를 올려다보았다.',
+    ];
+    const REPEAT = '그녀가 고개를 깊이 숙였다. 입술을 꽉 깨물고 손끝을 만지작거렸다.';
+    function message(i) {
+      if (i % 2 === 1) return { user: true, html: `사용자 메시지 ${i + 1}` };
+      const n = i + 1;
+      const act = n >= 81 && n <= 87 ? REPEAT : `${ACTS[(i * 7) % 12]} ${ACTS[(i * 5 + 3) % 12]}`;
+      return { user: false, html: `<p><em>${act}</em></p><p>대사 ${n}</p>` };
+    }
+    const scroller = document.getElementById('scroller');
+    const list = document.getElementById('list');
+    list.style.height = `${TOTAL * ROW}px`;
+
+    function rowEl(i) {
+      const m = message(i);
+      const el = document.createElement('div');
+      el.className = 'absolute top-0 left-0 flex w-full flex-col';
+      el.dataset.index = i;
+      el.dataset.key = `message-VIRTUAL-${i}`;
+      el.style.top = `${i * ROW}px`;
+      el.innerHTML = m.user
+        ? `<div class="relative flex flex-col"><div class="ml-auto flex flex-row items-start py-2"><div class="chat">${m.html}</div></div></div>`
+        : `<div class="relative flex flex-col"><div class="flex flex-row items-start py-2 pr-[72px]"><div class="chat">${m.html}</div></div></div>`;
+      return el;
+    }
+
+    // 보이는 범위 앞뒤 3줄만 그린다. 범위를 벗어난 줄은 지운다(다시 그리면 새 요소).
+    function render() {
+      const from = Math.max(0, Math.floor(scroller.scrollTop / ROW) - 3);
+      const to = Math.min(TOTAL - 1, Math.ceil((scroller.scrollTop + scroller.clientHeight) / ROW) + 3);
+      for (const el of [...list.children]) {
+        const i = Number(el.dataset.index);
+        if (i < from || i > to) el.remove();
+      }
+      const have = new Set([...list.children].map((el) => Number(el.dataset.index)));
+      for (let i = from; i <= to; i++) if (!have.has(i)) list.append(rowEl(i));
+    }
+    scroller.addEventListener('scroll', render);
+    scroller.scrollTop = scroller.scrollHeight;
+    render();
+  </script>
+  <script src="../src/selectors.js"></script>
+  <script src="../src/similarity.js"></script>
+  <script src="../src/content.js"></script>
+</body>
+</html>
