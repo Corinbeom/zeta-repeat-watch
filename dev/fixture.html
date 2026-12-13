@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <title>ZRW 연습 화면</title>
+  <!--
+    제타 채팅 iframe의 구조(2026-12-14 probe 결과)를 흉내 낸 연습 화면.
+    대화 글은 지어낸 것이다. 익스텐션 없이 content script를 그대로 불러 동작을 확인한다.
+    실행: 이 폴더 위에서 `python3 -m http.server 8765` 후 http://localhost:8765/dev/fixture.html
+  -->
+  <link rel="stylesheet" href="../src/panel.css">
+  <style>
+    body { margin: 0; background: #151518; color: #fff; font: 14px/1.6 sans-serif; }
+    #zeta { max-width: 520px; margin: 0 auto; padding: 110px 0 80px; }
+    [data-key] { position: relative; } /* 실제 화면은 absolute + 위치 계산(가상 스크롤) */
+    .chat { background: #2b2b33; border-radius: 12px; padding: 8px 12px; }
+    .chat p { margin: 0 0 6px; }
+    .chat em { color: rgba(255, 255, 255, .7); }
+    .ml-auto { margin-left: auto; width: fit-content; }
+    .ml-auto .chat { background: #6b3cf5; }
+    .swiper-slide { display: none; }
+    .swiper-slide-active { display: block; }
+    #sim { position: fixed; left: 8px; bottom: 8px; }
+  </style>
+</head>
+<body>
+  <div id="zeta">
+    <div role="log" aria-label="Chat messages">
+      <div class="relative mb-auto w-full" id="list"></div>
+    </div>
+  </div>
+  <button id="sim">새 답변 흘려 넣기</button>
+
+  <script>
+    // 지어낸 대화. [행동 묘사, 대사]
+    const AI = [
+      ['그녀는 창가에 서서 비 내리는 거리를 내려다보았다.', '오늘은 일찍 들어왔네.'],
+      ['그녀가 찻잔을 내려놓으며 고개를 갸웃했다.', '무슨 일 있었어?'],
+      ['그녀가 고개를 깊이 숙였다. 입술을 꽉 깨물었다.', '미안해. 내가 잘못했어.'],
+    ];
+    const USER = ['응, 회의가 빨리 끝났어.', '아니, 그냥 피곤해서.', '왜 사과해?'];
+    const list = document.getElementById('list');
+    let index = 0;
+
+    function aiBubble([act, line]) {
+      return `<div class="relative flex flex-col"><div class="flex flex-row items-start gap-1.5 py-2 pr-[72px]">
+        <div class="flex min-w-0 flex-col gap-1"><span class="caption1 text-white/70">캐릭터</span>
+        <div class="relative min-w-0 self-start"><div class="flex w-fit flex-col px-3 py-2">
+        <div class="[overflow-wrap:anywhere] whitespace-pre-wrap text-white chat"><p><em>${act}</em></p><p>${line}</p></div>
+        </div></div></div></div></div>`;
+    }
+    function row(inner) {
+      const el = document.createElement('div');
+      el.className = 'absolute top-0 left-0 flex w-full flex-col';
+      el.dataset.index = index;
+      el.dataset.key = `message-FIXTURE-${index++}`;
+      el.innerHTML = inner;
+      list.append(el);
+      return el;
+    }
+    AI.forEach((a, i) => {
+      row(aiBubble(a));
+      row(`<div class="relative flex flex-col"><div class="ml-auto flex flex-row items-start gap-1.5 py-2">
+        <div class="chat">${USER[i]}</div></div></div>`);
+    });
+
+    // 마지막 답변: 실제 화면처럼 swiper 안에 있고, 아래에 버튼 줄(ml-auto items-center)이 있다.
+    function lastAnswer(act, line) {
+      return `<div class="relative flex flex-col"><section><div class="swiper"><div class="swiper-wrapper">
+        <div class="swiper-slide">${aiBubble(['예전 답변', '예전 대사'])}</div>
+        <div class="swiper-slide swiper-slide-active">${aiBubble([act, line])}</div>
+        </div></div></section>
+        <div class="flex flex-row items-center gap-1.5 px-2 py-1"><div class="ml-auto flex flex-row items-center gap-1.5">
+        <button aria-label="Regenerate answers">↻</button></div></div></div>`;
+    }
+    row(lastAnswer('그녀가 고개를 깊이 숙였다. 입술을 꽉 깨물었다.', '미안해… 내가 다 잘못했어.'));
+
+    // 글자를 조금씩 넣어 답변 출력(스트리밍)을 흉내 낸다.
+    document.getElementById('sim').addEventListener('click', () => {
+      row(`<div class="relative flex flex-col"><div class="ml-auto flex flex-row items-start gap-1.5 py-2">
+        <div class="chat">괜찮아, 고개 들어.</div></div></div>`);
+      const el = row(aiBubble(['', '']));
+      const em = el.querySelector('em');
+      const p = el.querySelectorAll('p')[1];
+      const act = '그녀가 고개를 깊이 숙였다. 입술을 꽉 깨물었다.';
+      const line = '미안해. 정말 미안해.';
+      let i = 0;
+      const t = setInterval(() => {
+        if (i < act.length) em.textContent += act[i];
+        else if (i < act.length + line.length) p.textContent += line[i - act.length];
+        else clearInterval(t);
+        i++;
+      }, 60);
+    });
+  </script>
+  <script src="../src/selectors.js"></script>
+  <script src="../src/similarity.js"></script>
+  <script src="../src/content.js"></script>
+</body>
+</html>

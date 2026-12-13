@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Zeta Repeat Watch (개발 중)",
+  "version": "0.1.0",
+  "description": "제타 대화에서 최근 캐릭터 답변끼리 비슷해지는 순간을 표시합니다.",
+  "permissions": ["storage"],
+  "content_scripts": [
+    {
+      "matches": ["https://frame.pingpong.ai/*"],
+      "all_frames": true,
+      "js": ["src/selectors.js", "src/similarity.js", "src/content.js"],
+      "css": ["src/panel.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}
