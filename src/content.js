@@ -40,7 +40,7 @@
     for (const el of document.querySelectorAll(SEL.item)) {
       const s = byKey.get(el.dataset.key);
       if (s && s.score >= threshold) {
-        el.dataset.zrwLabel = `반복 의심 · ${s.index - s.matchIndex}개 전 답변과 ${Math.round(s.score * 100)}%`;
+        el.dataset.zrwLabel = `반복 징조 · ${s.index - s.matchIndex}개 전 답변과 ${Math.round(s.score * 100)}%`;
       } else {
         delete el.dataset.zrwLabel;
       }
@@ -94,7 +94,7 @@
     const past = scores.filter((s) => s.score >= threshold).length;
     const status = flagged
       ? `⚠ ${ai[start].index + 1}번째 메시지부터 앞 답변과 비슷해요`
-      : `✓ 지금은 반복 없음 (답변 ${ai.length}개${past ? `, 지난 의심 ${past}곳` : ''})`;
+      : `✓ 지금은 반복 없음 (답변 ${ai.length}개${past ? `, 지난 징조 ${past}곳` : ''})`;
     panel.classList.toggle('zrw-flagged', flagged);
     panel.replaceChildren();
 
