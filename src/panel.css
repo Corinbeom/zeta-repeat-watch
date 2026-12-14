@@ -80,6 +80,16 @@
   color: rgba(255, 255, 255, 0.8);
 }
 
+/* 다시 생성 전후 점수. 패널을 접어도 머리 아래에 보인다. */
+.zrw-after {
+  margin: 4px 0 0;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: #2b2b33;
+  color: #7ee08a;
+  font-weight: 600;
+}
+
 .zrw-quotes li {
   cursor: default;
 }

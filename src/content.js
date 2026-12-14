@@ -44,6 +44,22 @@
     return { ai, scores, threshold, start: firstFlaggedInLatestRun(scores, threshold) };
   }
 
+  // 다시 생성하기 전의 마지막 답변과 그 점수.
+  // 이용자가 제타의 재생성(↻)이나 마법봉 버튼을 누르는 순간 기억해 둔다.
+  // 다시 생성한 답변은 같은 메시지 줄(data-key)에 들어온다(2026-12-14 ↻로 확인).
+  let before = null; // { key, text, pct }
+  document.addEventListener(
+    'click',
+    (e) => {
+      if (!e.target.closest(SEL.regenerate)) return;
+      const { ai, scores } = analyze();
+      const last = ai.length - 1;
+      if (last < 0) return;
+      before = { key: ai[last].key, text: compareText(ai[last]), pct: Math.round(scores[last].score * 100) };
+    },
+    true,
+  );
+
   // 화면에 그려진 메시지 줄에 표시를 단다. 글자는 CSS(::after)로 그린다.
   function mark({ ai, scores, threshold }) {
     const byKey = new Map(ai.map((m, i) => [m.key, scores[i]]));
@@ -116,12 +132,20 @@
       render(result);
     });
     panel.append(head);
+
+    // 마지막 답변이 다시 생성됐으면 전후 점수를 보여 준다. 패널을 접어도 보이게 머리 바로 아래에 둔다.
+    const now = ai[ai.length - 1];
+    if (before && now && now.key === before.key && compareText(now) !== before.text) {
+      const after = document.createElement('p');
+      after.className = 'zrw-after';
+      after.textContent = `다시 생성 전 ${before.pct}% → 후 ${Math.round(scores[ai.length - 1].score * 100)}%`;
+      panel.append(after);
+    }
     if (!open) return;
 
     const body = document.createElement('div');
     body.className = 'zrw-body';
     if (flagged) {
-      const now = ai[ai.length - 1];
       // 마지막 답변과, 그 답변이 가장 닮은 앞 답변을 문장 단위로 비교한다.
       const s = scores[ai.length - 1];
       const repeated = repeatedSentences(compareText(now), compareText(ai[s.matchIndex]));

@@ -75,6 +75,17 @@
     }
     row(lastAnswer('그녀가 고개를 깊이 숙였다. 입술을 꽉 깨물었다.', '미안해… 내가 다 잘못했어.'));
 
+    // 마지막 답변의 ↻: 같은 줄(data-key)의 swiper에 새 slide가 붙고 그것이 보인다(2026-12-14 실제 ↻로 확인한 동작).
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('[aria-label="Regenerate answers"]')) return;
+      const wrapper = document.querySelector('.swiper-wrapper');
+      wrapper.querySelector('.swiper-slide-active').classList.remove('swiper-slide-active');
+      const slide = document.createElement('div');
+      slide.className = 'swiper-slide swiper-slide-active';
+      slide.innerHTML = aiBubble(['그녀가 천천히 창문을 열고 빗소리에 귀를 기울였다.', '사실은… 오늘 하루가 좀 길었어.']);
+      wrapper.append(slide);
+    });
+
     // 글자를 조금씩 넣어 답변 출력(스트리밍)을 흉내 낸다.
     document.getElementById('sim').addEventListener('click', () => {
       row(`<div class="relative flex flex-col"><div class="ml-auto flex flex-row items-start gap-1.5 py-2">

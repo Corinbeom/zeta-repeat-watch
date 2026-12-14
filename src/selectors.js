@@ -14,6 +14,8 @@
     narration: 'em',
     // 내 메시지 줄은 오른쪽 정렬(ml-auto)이다. 캐릭터 답변 줄에는 없다.
     userRow: '.ml-auto.items-start',
+    // 마지막 답변 아래 재생성(↻)·마법봉 버튼. 누르는 것은 이용자이고, 확장은 눌렸다는 것만 듣는다.
+    regenerate: '[aria-label="Regenerate answers"], [aria-label="Regenerate with a request"]',
   };
 
   // 화면에 그려진 메시지를 대화 순서대로 읽는다.
