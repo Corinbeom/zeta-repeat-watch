@@ -70,3 +70,16 @@
   color: #ffd400;
   font-weight: 600;
 }
+
+/* 되풀이된 행동 문장 */
+.zrw-quotes {
+  margin: 0;
+  padding-left: 8px;
+  list-style: none;
+  border-left: 2px solid #ffd400;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.zrw-quotes li {
+  cursor: default;
+}

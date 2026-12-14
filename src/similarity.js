@@ -48,7 +48,31 @@
     return start;
   }
 
-  const api = { normalize, bigrams, similarity, scoreReplies, firstFlaggedInLatestRun };
+  // 글을 문장으로 나눈다. 마침표·물음표·느낌표·말줄임표 뒤의 띄어쓰기나 줄바꿈에서 자른다.
+  // 글자·숫자가 4개 미만인 조각("응.", "…")은 버린다.
+  function splitSentences(text) {
+    return String(text)
+      .split(/(?<=[.!?…])\s+|\n+/)
+      .map((s) => s.trim())
+      .filter((s) => normalize(s).length >= 4);
+  }
+
+  // 지금 답변의 문장 가운데, 앞 답변의 어느 문장과 min 이상 비슷한 것만 고른다.
+  // 점수만으로는 무엇이 되풀이됐는지 알 수 없어서, 이용자에게 그 문장을 보여 주려는 것이다.
+  function repeatedSentences(current, previous, { min = 0.5 } = {}) {
+    const prev = splitSentences(previous);
+    return splitSentences(current).filter((s) => prev.some((p) => similarity(s, p) >= min));
+  }
+
+  const api = {
+    normalize,
+    bigrams,
+    similarity,
+    scoreReplies,
+    firstFlaggedInLatestRun,
+    splitSentences,
+    repeatedSentences,
+  };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ZRW = Object.assign(root.ZRW || {}, api);
 })(globalThis);

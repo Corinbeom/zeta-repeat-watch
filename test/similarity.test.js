@@ -6,6 +6,8 @@ const {
   similarity,
   scoreReplies,
   firstFlaggedInLatestRun,
+  splitSentences,
+  repeatedSentences,
 } = require('../src/similarity.js');
 
 test('띄어쓰기와 문장부호를 지운다', () => {
@@ -51,4 +53,21 @@ test('마지막까지 이어지는 비슷함 구간의 시작을 찾는다', () 
   const scores = [0, 0.2, 0.7, 0.3, 0.6, 0.8].map((score, index) => ({ index, score }));
   assert.equal(firstFlaggedInLatestRun(scores, 0.5), 4);
   assert.equal(firstFlaggedInLatestRun(scores.slice(0, 4), 0.5), -1);
+});
+
+test('문장으로 나누고 너무 짧은 조각은 버린다', () => {
+  assert.deepEqual(splitSentences('그녀가 고개를 숙였다. 응.\n창밖을 바라보았다…'), [
+    '그녀가 고개를 숙였다.',
+    '창밖을 바라보았다…',
+  ]);
+});
+
+test('앞 답변과 겹친 문장만 고른다', () => {
+  const current = '그녀가 고개를 깊이 숙였다. 창밖을 바라보았다.';
+  const previous = '그녀는 고개를 깊이 숙였다. 입술을 꽉 깨물었다.';
+  assert.deepEqual(repeatedSentences(current, previous), ['그녀가 고개를 깊이 숙였다.']);
+});
+
+test('겹친 문장이 없으면 빈 목록', () => {
+  assert.deepEqual(repeatedSentences('창밖으로 비가 쏟아졌다.', '그는 웃으며 커피를 건넸다.'), []);
 });

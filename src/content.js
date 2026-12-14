@@ -1,9 +1,10 @@
 // 제타 채팅 iframe 안에서 동작한다.
 // 메시지가 바뀌고 1초 동안 조용하면(답변 출력이 끝났다고 보고) 캐릭터 답변끼리 비교해
 // 비슷한 답변에 표시를 달고, 패널에 몇 번째 답변부터 비슷해졌는지 보여 준다.
+// 되풀이된 문장을 짚어 마법봉에 붙여 넣을 지시문을 만들어 준다.
 // 제타의 버튼(재생성·마법봉)은 대신 누르지 않는다. 대화 내용은 밖으로 보내지 않는다.
 (() => {
-  const { SEL, readMessages, scoreReplies, firstFlaggedInLatestRun } = window.ZRW;
+  const { SEL, readMessages, scoreReplies, firstFlaggedInLatestRun, repeatedSentences } = window.ZRW;
 
   // 민감도별 기준값(임시). 2026-12-14 대화 하나(캐릭터 답변 89개)의 행동 묘사 점수에서
   // 중앙값 0.13, 상위 5% 0.29, 연달아 겹친 구간 0.32~0.44였다. 대화가 더 쌓이면 다시 본다.
@@ -25,6 +26,15 @@
   // 비교할 글: 행동 묘사(기울임)만. 묘사가 없는 답변은 답변 전체.
   // 같은 장면의 대사는 매번 달라도 행동 묘사가 되풀이되는 경우를 잡으려는 것이다.
   const compareText = (m) => m.narration || m.text;
+
+  // 마법봉(한 줄 지시로 다시 쓰기)에 붙여 넣을 지시문.
+  // 되풀이된 문장을 두 개까지, 25글자까지 줄여 넣는다. 지시문 길이 제한은 확인하지 못했다.
+  const cut = (s) => (s.length > 25 ? `${s.slice(0, 25)}…` : s);
+  function instruction(sentences) {
+    if (!sentences.length) return '앞 답변들과 비슷한 행동 묘사는 피하고, 다른 행동과 반응으로 다시 써 줘.';
+    const quoted = sentences.slice(0, 2).map((s) => `「${cut(s)}」`).join(', ');
+    return `앞 답변에서 이미 나온 행동(${quoted})은 되풀이하지 말고, 다른 행동과 반응으로 다시 써 줘.`;
+  }
 
   // 캐릭터 답변만 골라 앞 답변 3개와 비교한다.
   function analyze() {
@@ -111,12 +121,30 @@
     const body = document.createElement('div');
     body.className = 'zrw-body';
     if (flagged) {
+      const now = ai[ai.length - 1];
+      // 마지막 답변과, 그 답변이 가장 닮은 앞 답변을 문장 단위로 비교한다.
+      const s = scores[ai.length - 1];
+      const repeated = repeatedSentences(compareText(now), compareText(ai[s.matchIndex]));
+      const what = document.createElement('p');
+      what.textContent = repeated.length
+        ? `${now.index + 1}번째 메시지에서 되풀이된 행동:`
+        : '한 문장으로 짚기는 어렵지만 표현이 조금씩 겹쳐요.';
+      const quotes = document.createElement('ul');
+      quotes.className = 'zrw-quotes';
+      for (const r of repeated) quotes.append(Object.assign(document.createElement('li'), { textContent: r }));
+
+      const copyHint = document.createElement('button');
+      copyHint.textContent = '마법봉 지시문 복사';
+      copyHint.addEventListener('click', async () => {
+        await navigator.clipboard.writeText(instruction(repeated));
+        copyHint.textContent = '복사됨 · 마법봉에 붙여 넣어 주세요';
+      });
       const tip = document.createElement('p');
-      tip.textContent = '재생성(↻)이나 마법봉으로 방향을 바꿔 보세요. 버튼은 직접 눌러 주세요.';
+      tip.textContent = '마지막 답변 아래 마법봉을 누르고 붙여 넣으면 다시 써 줘요. 버튼은 직접 눌러 주세요.';
       const go = document.createElement('button');
-      go.textContent = '그 답변으로 이동';
+      go.textContent = '처음 비슷해진 답변으로 이동';
       go.addEventListener('click', () => jumpTo(ai[start].key, ai[start].index));
-      body.append(tip, go);
+      body.append(what, quotes, copyHint, tip, go);
     }
 
     const level = document.createElement('select');
